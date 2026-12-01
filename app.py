@@ -31,17 +31,53 @@ maps = pd.read_csv(DATA / "maps.csv")["name"].tolist()
 perks = pd.read_csv(DATA / "perks.csv")
 
 # 경기 기록 저장 파일
+import os
+import tempfile
+import shutil
+
+cloud_mode = os.environ.get("DBD_CLOUD_MODE") == "1"
+
 with st.sidebar:
     dataset = st.selectbox(
         "데이터 모드",
-        ["내 경기 기록", "발표용 가상 데이터"]
+        ["내 경기 기록", "발표용 가상 데이터"],
+        index=1 if cloud_mode else 0
     )
 
-MATCH_FILE = DATA / (
+    if cloud_mode:
+        st.caption(
+            "공개 시연 버전 · 경기 기록은 접속 세션별로 임시 저장됩니다."
+        )
+
+filename = (
     "demo_matches.csv"
     if dataset == "발표용 가상 데이터"
     else "matches.csv"
 )
+
+if cloud_mode:
+
+    if "_dbd_cloud_dir" not in st.session_state:
+
+        st.session_state["_dbd_cloud_dir"] = (
+            tempfile.TemporaryDirectory(prefix="dbd_lab_")
+        )
+
+        folder = Path(
+            st.session_state["_dbd_cloud_dir"].name
+        )
+
+        shutil.copy2(
+            DATA / "demo_matches.csv",
+            folder / "demo_matches.csv"
+        )
+
+    MATCH_FILE = Path(
+        st.session_state["_dbd_cloud_dir"].name
+    ) / filename
+
+else:
+    MATCH_FILE = DATA / filename
 
 if dataset == "발표용 가상 데이터":
     st.warning(
